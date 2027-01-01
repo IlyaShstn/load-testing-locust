@@ -17,6 +17,9 @@ on:
           - step
           - stress
 
+permissions:
+  contents: write
+
 jobs:
   load-test:
     runs-on: ubuntu-latest
@@ -29,6 +32,8 @@ jobs:
         run: mkdir -p reports
 
       - name: Run Locust load test via Docker Compose
+        id: locust
+        continue-on-error: true
         env:
           LOAD_PROFILE: ${{ github.event.inputs.profile || 'smoke' }}
         run: |
@@ -36,10 +41,47 @@ jobs:
             --abort-on-container-exit \
             --exit-code-from locust
 
-      - name: Upload load test report
+      - name: Generate Allure results from Locust stats
+        if: always()
+        run: |
+          docker compose run --rm --no-deps \
+            -v "${{ github.workspace }}/reports:/app/reports" \
+            locust pytest tests/test_sla.py --alluredir=/app/reports/allure-results
+
+      - name: Get Allure history from gh-pages
+        uses: actions/checkout@v4
+        if: always()
+        continue-on-error: true
+        with:
+          ref: gh-pages
+          path: allure-history
+
+      - name: Build Allure report with history
+        uses: simple-elf/allure-report-action@v1.7
+        if: always()
+        with:
+          allure_results: reports/allure-results
+          allure_history: allure-history
+          keep_reports: 20
+
+      - name: Deploy Allure report to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        if: always() && github.event_name != 'pull_request'
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: allure-history
+
+      - name: Upload load test & Allure reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: locust-report-${{ github.run_number }}
-          path: reports/
+          path: |
+            reports/
+            allure-history/
           retention-days: 14
+
+      - name: Fail job if Locust SLA failed
+        if: steps.locust.outcome == 'failure'
+        run: exit 1

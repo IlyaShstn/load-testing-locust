@@ -7,5 +7,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY locustfile.py .
 COPY src/ ./src/
+COPY tests/ ./tests/
 
 CMD ["locust", "-f", "locustfile.py"]
