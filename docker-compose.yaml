@@ -1,0 +1,33 @@
+services:
+  mock-api:
+    build: ./mock_service
+    ports:
+      - "8000:8000"
+    environment:
+      MOCK_BASE_DELAY_MS: "50"
+      MOCK_MAX_CONCURRENT_SEARCH: "10"
+      MOCK_ERROR_BURST_RATE: "0.0"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  locust:
+    build: .
+    depends_on:
+      mock-api:
+        condition: service_healthy
+    environment:
+      TARGET_HOST: "http://mock-api:8000"
+      P95_THRESHOLD_MS: "800.0"
+      MAX_ERROR_RATE: "0.01"
+      LOAD_PROFILE: "${LOAD_PROFILE:-step}"
+    volumes:
+      - ./reports:/app/reports
+    command: >
+      locust -f locustfile.py --host http://mock-api:8000
+      --headless --run-time 1m50s
+      --html /app/reports/report.html
+      --csv /app/reports/stats

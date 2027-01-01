@@ -1,11 +1,13 @@
 from locust import HttpUser, between, events
 
 from src.config import settings
+from src.shapes import StepLoadShape  # noqa: F401 - Locust автоматически находит LoadTestShape при импорте
 from src.tasks.catalogs import CatalogTasks
 from src.tasks.search import SearchTasks
 
 
 class ApiUser(HttpUser):
+    host = settings.target_host
     wait_time = between(0.5, 2.0)
     tasks = {CatalogTasks: 2, SearchTasks: 3}
 
