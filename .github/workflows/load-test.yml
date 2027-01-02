@@ -46,7 +46,7 @@ jobs:
         run: |
           docker compose run --rm --no-deps \
             -v "${{ github.workspace }}/reports:/app/reports" \
-            locust pytest tests/test_sla.py --alluredir=/app/reports/allure-results
+            locust python -m pytest tests/test_sla.py --alluredir=/app/r
 
       - name: Get Allure history from gh-pages
         uses: actions/checkout@v4
